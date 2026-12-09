@@ -5,7 +5,7 @@ import mne
 import numpy as np
 
 
-# 四类运动想象事件编码
+# 四类运动想象事件
 EVENT_LABELS = {
     769: "Left Hand",
     770: "Right Hand",
@@ -13,13 +13,31 @@ EVENT_LABELS = {
     772: "Tongue",
 }
 
+# Trial、Run及辅助事件
+ALL_EVENT_LABELS = {
+    768: "Trial Start",
+    769: "Left Hand",
+    770: "Right Hand",
+    771: "Both Feet",
+    772: "Tongue",
+    783: "Unknown Cue",
+    1023: "Reject Trial",
+    1072: "Auxiliary Marker 1072",
+    276: "Auxiliary Marker 276",
+    277: "Auxiliary Marker 277",
+    32766: "Run Start",
+}
+
 
 class GDFReplaySource:
     """
-    将 GDF 文件包装成模拟 EEG 数据源。
+    将GDF文件包装成模拟EEG数据源。
 
-    每次调用 read_chunk()，返回一批连续 EEG 数据。
-    数据形状为 (n_channels, n_samples)。
+    events:
+        仅包含四类运动想象类别事件，兼容旧接口。
+
+    all_events:
+        包含Trial、类别Cue、Run、伪迹及辅助事件。
     """
 
     def __init__(self, file_path, chunk_size=250):
@@ -28,22 +46,21 @@ class GDFReplaySource:
 
         if not self.file_path.exists():
             raise FileNotFoundError(
-                f"GDF 文件不存在: {self.file_path}"
+                f"GDF文件不存在: {self.file_path}"
             )
 
         if chunk_size <= 0:
-            raise ValueError("chunk_size 必须大于 0")
+            raise ValueError("chunk_size必须大于0")
 
-        print(f"正在加载 GDF 文件: {self.file_path}")
+        print(f"正在加载GDF文件: {self.file_path}")
 
-        # 读取原始数据
         self.raw = mne.io.read_raw_gdf(
             str(self.file_path),
             preload=True,
             verbose=False
         )
 
-        # 修正 EOG 通道类型
+        # 修正EOG通道类型
         eog_channels = [
             "EOG-left",
             "EOG-central",
@@ -62,7 +79,6 @@ class GDFReplaySource:
                 verbose=False
             )
 
-        # 提取 EEG 通道
         self.raw_eeg = self.raw.copy().pick(
             "eeg",
             verbose=False
@@ -72,46 +88,77 @@ class GDFReplaySource:
         self.sfreq = self.raw_eeg.info["sfreq"]
         self.n_samples = self.raw_eeg.n_times
 
-        # 获取运动想象事件
+        # 从GDF标注中读取所有关注的事件
         descriptions = set(
             self.raw.annotations.description
         )
 
         event_id = {
             str(code): code
-            for code in EVENT_LABELS
+            for code in ALL_EVENT_LABELS
             if str(code) in descriptions
         }
 
         if not event_id:
             raise RuntimeError(
-                "没有找到769、770、771、772运动想象事件，"
-                "请检查GDF文件中的标注信息。"
+                "没有找到关注的GDF事件，请检查文件标注。"
             )
 
-        events, _ = mne.events_from_annotations(
+        all_events, _ = mne.events_from_annotations(
             self.raw,
             event_id=event_id,
             use_rounding=True,
             verbose=False
         )
 
-        # 转换为相对于数据起点的样本索引
-        self.events = events.copy()
-        self.events[:, 0] -= self.raw.first_samp
+        # 转换成相对于数据起点的采样点索引
+        all_events = all_events.copy()
+        all_events[:, 0] -= self.raw.first_samp
 
-        # 按时间排序
-        self.events = self.events[
-            np.argsort(self.events[:, 0])
+        all_events = all_events[
+            np.argsort(all_events[:, 0], kind="stable")
         ]
+
+        # 完整事件列表
+        self.all_events = all_events
+
+        # 保留旧接口：只包含四类Cue
+        mask = np.isin(
+            self.all_events[:, 2],
+            list(EVENT_LABELS.keys())
+        )
+
+        self.events = self.all_events[mask].copy()
 
         self.reset()
 
-        print("GDF 数据加载完成")
-        print(f"EEG 通道数: {self.n_channels}")
+        print("GDF数据加载完成")
+        print(f"EEG通道数: {self.n_channels}")
         print(f"采样率: {self.sfreq} Hz")
         print(f"总采样点数: {self.n_samples}")
-        print(f"事件数量: {len(self.events)}")
+        print(f"四类运动想象事件数量: {len(self.events)}")
+        print(f"完整事件数量: {len(self.all_events)}")
+
+    def _convert_events(self, events, start):
+        """将MNE事件数组转换为Python字典列表。"""
+
+        event_list = []
+
+        for event in events:
+            sample_index = int(event[0])
+            event_code = int(event[2])
+
+            event_list.append({
+                "sample_index": sample_index,
+                "relative_sample": sample_index - start,
+                "code": event_code,
+                "label": ALL_EVENT_LABELS.get(
+                    event_code,
+                    f"Unknown Event {event_code}"
+                )
+            })
+
+        return event_list
 
     def reset(self):
         """将数据读取位置重置到起点。"""
@@ -119,16 +166,9 @@ class GDFReplaySource:
 
     def read_chunk(self):
         """
-        读取下一批 EEG 数据。
+        读取下一批EEG数据。
 
-        返回:
-            dict:
-                data: EEG数据，shape=(22, n_samples)
-                start_sample: 起始采样点
-                end_sample: 结束采样点（不包含）
-                events: 当前数据块内的事件列表
-
-            如果数据读取完毕，返回 None。
+        数据区间采用左闭右开形式[start, end)。
         """
 
         if self.current_sample >= self.n_samples:
@@ -141,49 +181,44 @@ class GDFReplaySource:
             self.n_samples
         )
 
-        # 读取当前数据块
         data = self.raw_eeg.get_data(
             start=start,
             stop=end
         )
 
-        # 查找落在当前数据块内的事件
-        # 采用左闭右开区间 [start, end)
+        # 当前数据块内的完整事件
         mask = (
+            (self.all_events[:, 0] >= start)
+            & (self.all_events[:, 0] < end)
+        )
+
+        chunk_all_events = self.all_events[mask]
+
+        # 当前数据块内的四类运动想象事件
+        mask_mi = (
             (self.events[:, 0] >= start)
             & (self.events[:, 0] < end)
         )
 
-        chunk_events = self.events[mask]
+        chunk_events = self.events[mask_mi]
 
-        event_list = []
-
-        for event in chunk_events:
-            sample_index = int(event[0])
-            event_code = int(event[2])
-
-            event_list.append({
-                "sample_index": sample_index,
-                "relative_sample": sample_index - start,
-                "code": event_code,
-                "label": EVENT_LABELS[event_code]
-            })
-
-        # 更新读取位置
         self.current_sample = end
 
         return {
             "data": data,
             "start_sample": start,
             "end_sample": end,
-            "events": event_list
+            "events": self._convert_events(
+                chunk_events, start
+            ),
+            "all_events": self._convert_events(
+                chunk_all_events, start
+            )
         }
 
     def get_progress(self):
-        """返回当前数据读取进度。"""
         return self.current_sample / self.n_samples
 
     def close(self):
-        """释放数据资源。"""
         self.raw.close()
         self.raw_eeg.close()

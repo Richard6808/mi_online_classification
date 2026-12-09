@@ -28,3 +28,10 @@ Continuous detection of motor imagery in a four-class asynchronous BCI
 BCI Competition IV – Data Set I: Learning Discriminative Patterns for Self-Paced EEG-Based Motor Imagery Detection（2012）
 A continuous pursuit dataset for online deep learning-based EEG brain-computer interface（Scientific Data，2024）
 在一个trial里想象的次数会有影响吗
+
+## 1023伪迹处理
+A01T数据集有15个专家标注的伪迹，但实时脑电分类不能提供伪迹判断，所以训练时要包含伪迹，后续分析伪迹对模型分类性能的影响。
+
+
+## 任务驱动型在线运动想象识别系统
+![alt text](image-1.png)
