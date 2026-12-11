@@ -1,7 +1,4 @@
 
-# Raw EEG dataset files
-*.gdf
-
 # Python cache
 __pycache__/
 *.py[cod]
