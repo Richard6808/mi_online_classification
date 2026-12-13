@@ -1,0 +1,26 @@
+# Baseline source-domain EEGNet training configuration.
+# Keep the target subject's held-out test trials out of train_loader and val_loader.
+training:
+  epochs: 300
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  batch_size: 32
+  patience: 30
+  min_delta: 0.0001
+  monitor: macro_f1
+  seed: 42
+  device: auto
+  num_classes: 4
+
+data:
+  n_channels: 22
+  n_samples: 1000
+  n_classes: 4
+  class_mapping:
+    0: left_hand
+    1: right_hand
+    2: both_feet
+    3: tongue
+
+checkpoint:
+  path: checkpoints/eegnet_source_pretrained.pth
