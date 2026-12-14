@@ -24,12 +24,18 @@ def calculate_metrics(y_true, y_pred, num_classes: int = 4) -> dict:
         raise ValueError("y_true and y_pred must have the same shape.")
 
     labels = list(range(num_classes))
+    if np.unique(y_true).size == 1 and np.unique(y_pred).size == 1:
+        kappa = 0.0
+    else:
+        kappa = float(cohen_kappa_score(y_true, y_pred, labels=labels))
+        if np.isnan(kappa):
+            kappa = 0.0
     return {
         "accuracy": float(accuracy_score(y_true, y_pred)),
         "macro_f1": float(f1_score(
             y_true, y_pred, labels=labels, average="macro", zero_division=0
         )),
-        "kappa": float(cohen_kappa_score(y_true, y_pred, labels=labels)),
+        "kappa": kappa,
         "confusion_matrix": confusion_matrix(
             y_true, y_pred, labels=labels
         ).tolist(),
