@@ -3,6 +3,9 @@ import numpy as np
 
 from .online_filter import CausalBandpassFilter
 from .sliding_window import SlidingWindowBuffer
+from .buffer import ContinuousEEGBuffer
+from .epoch_extractor import MIEpochExtractor
+from .trial_manager import TrialManager
 
 
 class OnlinePipeline:
@@ -22,6 +25,8 @@ class OnlinePipeline:
         filter_order=4,
         window_seconds=4.0,
         update_seconds=0.1,
+        max_buffer_seconds=120.0,
+        subject_id=None,
     ):
         self.n_channels = n_channels
         self.sfreq = sfreq
@@ -47,9 +52,26 @@ class OnlinePipeline:
         self.total_samples = 0
         self.next_window_end = self.window_size
 
+        self.subject_id = subject_id
+        self.eeg_buffer = ContinuousEEGBuffer(
+            n_channels=n_channels,
+            max_samples=int(round(sfreq * max_buffer_seconds)),
+        )
+        self.trial_manager = TrialManager(
+            sfreq=sfreq,
+            window_seconds=window_seconds,
+        )
+        self.epoch_extractor = MIEpochExtractor(
+            sfreq=sfreq,
+            duration_seconds=window_seconds,
+        )
+
     def reset(self):
         self.eeg_filter.reset()
         self.window_buffer.reset()
+        self.eeg_buffer.reset()
+        self.trial_manager.reset()
+        self.epoch_extractor.reset()
 
         self.total_samples = 0
         self.next_window_end = self.window_size
@@ -87,10 +109,36 @@ class OnlinePipeline:
         # 因果滤波
         filtered = self.eeg_filter.process(raw_data)
 
+        # Preserve the already validated causal filtering and window API.
+        pending_starts = [cue for cue, _ in self.epoch_extractor.pending]
+        retain_from = min(pending_starts) if pending_starts else None
+        self.eeg_buffer.append(filtered, chunk_start, retain_from=retain_from)
+
         # 滑动窗口
         window_arrays = self.window_buffer.process(filtered)
 
         self.total_samples = chunk_end
+
+        all_events = chunk.get("all_events", [])
+        self.trial_manager.process_events(all_events)
+        for event in all_events:
+            if int(event["code"]) in (769, 770, 771, 772):
+                trial = next(
+                    (trial for trial in reversed(self.trial_manager.trials)
+                     if trial.cue_sample == int(event["sample_index"])),
+                    None,
+                )
+                if trial is not None and trial.valid:
+                    self.epoch_extractor.add_cue(event, trial)
+        self.trial_manager.advance_to(chunk_end)
+        epochs = self.epoch_extractor.ready(
+            self.eeg_buffer,
+            chunk_end,
+            self.sfreq,
+            subject_id=self.subject_id,
+        )
+        for epoch in epochs:
+            self.trial_manager.mark_epoch_extracted(epoch.trial_id)
 
         windows = []
 
@@ -122,6 +170,8 @@ class OnlinePipeline:
             # 新增完整事件接口
             "all_events": chunk.get("all_events", []),
 
+            "epochs": epochs,
+
             "windows": windows,
         }
 
@@ -134,4 +184,25 @@ class OnlinePipeline:
             "window_size": self.window_size,
             "hop_size": self.hop_size,
             "buffer": self.window_buffer.get_status(),
+            "eeg_buffer_range": self.eeg_buffer.sample_range,
+            "pending_epochs": len(self.epoch_extractor.pending),
+            "trial_summary": self.trial_manager.get_summary(),
         }
+
+    def finish(self):
+        """Mark end-of-stream and return any incomplete cue epochs for diagnosis."""
+        self.trial_manager.finish_stream(self.total_samples)
+        incomplete = [
+            {"trial_id": trial.trial_id, "reason": trial.invalid_reason}
+            for trial in self.trial_manager.trials
+            if not trial.valid
+        ]
+        if self.epoch_extractor.pending:
+            already_reported = {item["trial_id"] for item in incomplete}
+            incomplete.extend(
+                {"trial_id": trial.trial_id, "reason": "stream_ended_before_epoch_complete"}
+                for _, trial in self.epoch_extractor.pending
+                if trial.trial_id not in already_reported
+            )
+            self.epoch_extractor.pending.clear()
+        return {"incomplete_trials": incomplete, "summary": self.trial_manager.get_summary()}

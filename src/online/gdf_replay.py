@@ -1,5 +1,6 @@
 
 from pathlib import Path
+import time
 
 import mne
 import numpy as np
@@ -40,7 +41,7 @@ class GDFReplaySource:
         包含Trial、类别Cue、Run、伪迹及辅助事件。
     """
 
-    def __init__(self, file_path, chunk_size=250):
+    def __init__(self, file_path, chunk_size=250, replay_speed=0.0):
         self.file_path = Path(file_path)
         self.chunk_size = chunk_size
 
@@ -51,6 +52,9 @@ class GDFReplaySource:
 
         if chunk_size <= 0:
             raise ValueError("chunk_size必须大于0")
+        if replay_speed < 0:
+            raise ValueError("replay_speed不能小于0")
+        self.replay_speed = float(replay_speed)
 
         print(f"正在加载GDF文件: {self.file_path}")
 
@@ -152,6 +156,7 @@ class GDFReplaySource:
                 "sample_index": sample_index,
                 "relative_sample": sample_index - start,
                 "code": event_code,
+                "timestamp": sample_index / float(self.sfreq),
                 "label": ALL_EVENT_LABELS.get(
                     event_code,
                     f"Unknown Event {event_code}"
@@ -163,6 +168,7 @@ class GDFReplaySource:
     def reset(self):
         """将数据读取位置重置到起点。"""
         self.current_sample = 0
+        self.playback_started_at = None
 
     def read_chunk(self):
         """
@@ -175,6 +181,14 @@ class GDFReplaySource:
             return None
 
         start = self.current_sample
+
+        if self.replay_speed > 0:
+            if self.playback_started_at is None:
+                self.playback_started_at = time.monotonic()
+            target_elapsed = start / float(self.sfreq) / self.replay_speed
+            delay = target_elapsed - (time.monotonic() - self.playback_started_at)
+            if delay > 0:
+                time.sleep(delay)
 
         end = min(
             start + self.chunk_size,
@@ -208,12 +222,16 @@ class GDFReplaySource:
             "data": data,
             "start_sample": start,
             "end_sample": end,
+            "timestamp": start / float(self.sfreq),
+            "sfreq": float(self.sfreq),
+            "ch_names": tuple(self.raw_eeg.ch_names),
             "events": self._convert_events(
                 chunk_events, start
             ),
             "all_events": self._convert_events(
                 chunk_all_events, start
-            )
+            ),
+            "replay_speed": self.replay_speed,
         }
 
     def get_progress(self):
@@ -222,3 +240,4 @@ class GDFReplaySource:
     def close(self):
         self.raw.close()
         self.raw_eeg.close()
+        self.playback_started_at = None

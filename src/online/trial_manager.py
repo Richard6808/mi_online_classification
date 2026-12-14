@@ -21,6 +21,7 @@ class TrialRecord:
     mi_run_number: int
 
     trial_start_sample: int
+    state: str = "TRIAL_STARTED"
 
     cue_sample: int = None
     class_code: int = None
@@ -111,6 +112,10 @@ class TrialManager:
 
         if trial is None:
             return
+        if trial.state == "TRIAL_FINISHED":
+            self.current_state = "TRIAL_FINISHED"
+            self.current_trial = None
+            return
 
         trial.closed = True
 
@@ -139,9 +144,10 @@ class TrialManager:
                 trial.invalid_reason = (
                     f"{reason}_before_classification_window_end"
                 )
+        trial.state = "INVALID_TRIAL" if not trial.valid else "TRIAL_FINISHED"
 
         self.current_trial = None
-        self.current_state = "IDLE"
+        self.current_state = trial.state
 
     def _handle_run_start(self, sample_index):
         # Run切换时，关闭前一个Trial
@@ -177,7 +183,7 @@ class TrialManager:
         self.trials.append(trial)
         self.current_trial = trial
 
-        self.current_state = "PREPARATION"
+        self.current_state = "TRIAL_STARTED"
 
     def _handle_class_cue(
         self,
@@ -212,7 +218,8 @@ class TrialManager:
             sample_index + self.window_size
         )
 
-        self.current_state = "CLASSIFICATION_WINDOW"
+        trial.state = "MI_ACTIVE"
+        self.current_state = "CUE_RECEIVED"
 
     def _handle_artifact(self, sample_index):
 
@@ -281,9 +288,13 @@ class TrialManager:
 
         if trial is None:
             return
+        if trial.state == "TRIAL_FINISHED":
+            self.current_state = "TRIAL_FINISHED"
+            return
 
         if trial.cue_sample is None:
-            self.current_state = "PREPARATION"
+            self.current_state = "TRIAL_STARTED"
+            trial.state = "TRIAL_STARTED"
             return
 
         expected_end = (
@@ -291,9 +302,39 @@ class TrialManager:
         )
 
         if sample_index >= expected_end:
-            self.current_state = "REST"
+            trial.state = "EPOCH_READY"
+            self.current_state = "EPOCH_READY"
         else:
-            self.current_state = "CLASSIFICATION_WINDOW"
+            trial.state = "MI_ACTIVE"
+            self.current_state = "MI_ACTIVE"
+
+    def mark_epoch_extracted(self, trial_id):
+        for trial in reversed(self.trials):
+            if trial.trial_id == int(trial_id):
+                if not trial.valid:
+                    raise ValueError(f"cannot complete invalid trial {trial_id}")
+                trial.state = "TRIAL_FINISHED"
+                trial.closed = True
+                if self.current_trial is trial:
+                    self.current_state = "TRIAL_FINISHED"
+                return
+        raise KeyError(f"unknown trial id {trial_id}")
+
+    def finish_stream(self, sample_index):
+        """Close the active trial and record truncation at end of input."""
+        trial = self.current_trial
+        if trial is None:
+            return
+        trial.closed = True
+        if trial.cue_sample is None:
+            trial.valid = False
+            trial.invalid_reason = "stream_ended_before_class_cue"
+        elif int(sample_index) < trial.cue_sample + self.window_size:
+            trial.valid = False
+            trial.invalid_reason = "stream_ended_before_classification_window_end"
+        trial.state = "INVALID_TRIAL" if not trial.valid else "TRIAL_FINISHED"
+        self.current_trial = None
+        self.current_state = trial.state
 
     def get_trial_for_window(
         self,
