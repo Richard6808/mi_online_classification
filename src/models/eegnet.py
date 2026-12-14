@@ -84,7 +84,7 @@ class EEGNet(nn.Module):
             n_classes,
         )
 
-    def forward(self, x):
+    def forward_features(self, x):
         # Allow (B, C, T) input
         if x.ndim == 3:
             x = x.unsqueeze(1)
@@ -112,6 +112,11 @@ class EEGNet(nn.Module):
         x = self.pointwise_conv(x)
 
         x = torch.flatten(x, start_dim=1)
-        x = self.classifier(x)
-
         return x
+
+    def forward(self, x, return_features=False):
+        features = self.forward_features(x)
+        logits = self.classifier(features)
+        if return_features:
+            return logits, features
+        return logits
