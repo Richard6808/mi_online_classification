@@ -103,7 +103,11 @@ def load_processed_subject(path: str | Path) -> EEGDataset:
     if X.ndim == 4 and X.shape[1] == 1:
         X = X[:, 0, :, :]
 
-    subjects = np.full(len(y), subject_id, dtype=str)
+    subjects = np.full(
+    len(y),
+    subject_id,
+    dtype=f"<U{len(subject_id)}"
+)
     return EEGDataset(X=X, y=y, subjects=subjects,
                       ch_names=ch_names, sfreq=sfreq)
 

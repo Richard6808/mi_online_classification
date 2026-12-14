@@ -1,8 +1,14 @@
+# 原始 EEG 数据
+data/raw/
 
-# Python cache
+# 预处理 EEG 数据
+data/processed/
+
+# 模型权重
+checkpoints/
+*.pth
+*.pt
+
+# Python 缓存
 __pycache__/
-*.py[cod]
-
-# Virtual environments
-.venv/
-venv/
+.pytest_cache/

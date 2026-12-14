@@ -1,0 +1,159 @@
+{
+  "n_trials": 2592,
+  "n_subjects": 9,
+  "subject_ids": [
+    "A01",
+    "A02",
+    "A03",
+    "A04",
+    "A05",
+    "A06",
+    "A07",
+    "A08",
+    "A09"
+  ],
+  "X_shape": [
+    2592,
+    22,
+    1000
+  ],
+  "X_dtype": "float32",
+  "y_shape": [
+    2592
+  ],
+  "sfreq": 250.0,
+  "ch_names": [
+    "EEG-Fz",
+    "EEG-0",
+    "EEG-1",
+    "EEG-2",
+    "EEG-3",
+    "EEG-4",
+    "EEG-5",
+    "EEG-C3",
+    "EEG-6",
+    "EEG-Cz",
+    "EEG-7",
+    "EEG-C4",
+    "EEG-8",
+    "EEG-9",
+    "EEG-10",
+    "EEG-11",
+    "EEG-12",
+    "EEG-13",
+    "EEG-14",
+    "EEG-Pz",
+    "EEG-15",
+    "EEG-16"
+  ],
+  "subjects": {
+    "A01": {
+      "n_trials": 288,
+      "class_counts_0_3": [
+        72,
+        72,
+        72,
+        72
+      ]
+    },
+    "A02": {
+      "n_trials": 288,
+      "class_counts_0_3": [
+        72,
+        72,
+        72,
+        72
+      ]
+    },
+    "A03": {
+      "n_trials": 288,
+      "class_counts_0_3": [
+        72,
+        72,
+        72,
+        72
+      ]
+    },
+    "A04": {
+      "n_trials": 288,
+      "class_counts_0_3": [
+        72,
+        72,
+        72,
+        72
+      ]
+    },
+    "A05": {
+      "n_trials": 288,
+      "class_counts_0_3": [
+        72,
+        72,
+        72,
+        72
+      ]
+    },
+    "A06": {
+      "n_trials": 288,
+      "class_counts_0_3": [
+        72,
+        72,
+        72,
+        72
+      ]
+    },
+    "A07": {
+      "n_trials": 288,
+      "class_counts_0_3": [
+        72,
+        72,
+        72,
+        72
+      ]
+    },
+    "A08": {
+      "n_trials": 288,
+      "class_counts_0_3": [
+        72,
+        72,
+        72,
+        72
+      ]
+    },
+    "A09": {
+      "n_trials": 288,
+      "class_counts_0_3": [
+        72,
+        72,
+        72,
+        72
+      ]
+    }
+  },
+  "loso_split_checks": {
+    "5": {
+      "folds": 9,
+      "calibration_trials_per_fold": 20,
+      "test_trials_per_fold": 268,
+      "status": "passed"
+    },
+    "10": {
+      "folds": 9,
+      "calibration_trials_per_fold": 40,
+      "test_trials_per_fold": 248,
+      "status": "passed"
+    },
+    "20": {
+      "folds": 9,
+      "calibration_trials_per_fold": 80,
+      "test_trials_per_fold": 208,
+      "status": "passed"
+    },
+    "40": {
+      "folds": 9,
+      "calibration_trials_per_fold": 160,
+      "test_trials_per_fold": 128,
+      "status": "passed"
+    }
+  },
+  "status": "passed"
+}
