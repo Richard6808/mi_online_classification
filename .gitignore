@@ -12,3 +12,7 @@ checkpoints/
 # Python 缓存
 __pycache__/
 .pytest_cache/
+*.py[cod]
+
+# 运行生成的实验结果、预测日志和绘图
+results/

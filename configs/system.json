@@ -1,0 +1,38 @@
+{
+  "online": {
+    "gdf": "data/raw/BCICIV_2a_gdf/A01T.gdf",
+    "checkpoint": "results/diagnostics/a01_eegnet/a01_eegnet_best.pth",
+    "output_dir": "results/online",
+    "chunk_size": 250,
+    "replay_speed": 0.0,
+    "device": "auto",
+    "n_channels": 22,
+    "sfreq": 250,
+    "low_freq": 4.0,
+    "high_freq": 38.0,
+    "filter_order": 4,
+    "epoch_seconds": 4.0,
+    "max_buffer_seconds": 120.0
+  },
+  "paradigm": {
+    "trials": 72,
+    "preparation_seconds": 2.0,
+    "imagery_seconds": 4.0,
+    "rest_seconds": 2.0,
+    "seed": 42
+  },
+  "transfer": {
+    "processed_dir": "data/processed",
+    "output_dir": "results/transfer_learning",
+    "subjects": ["A01", "A02", "A03", "A04", "A05", "A06", "A07", "A08", "A09"],
+    "shots": [5, 10, 20, 40],
+    "source_epochs": 300,
+    "finetune_epochs": 100,
+    "batch_size": 64,
+    "seed": 42,
+    "device": "auto",
+    "msfs_loss_min": 0.5,
+    "msfs_weight": 1.0
+  }
+}
+\n
