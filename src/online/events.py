@@ -36,4 +36,3 @@ class MIEpoch:
     timestamp: float
     end_timestamp: float
 
-\n

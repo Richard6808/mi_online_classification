@@ -335,4 +335,3 @@ def _result_row(target, shot, method, metrics, inference_ms, train_seconds, sour
         "source_fit_trials": source_fit_trials,
         "source_validation_trials": source_validation_trials,
     }
-\n

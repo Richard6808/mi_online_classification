@@ -29,4 +29,3 @@ The experiment follows this repository's causal 4–38 Hz filtering and verified
 
 `subject_results.csv` contains each target subject's metrics, confusion matrix, train time, and inference time. `summary_results.csv` contains means, standard deviations, medians, paired gains, and p-values. `source_pretraining_summary.csv` documents the eight source subjects and selected validation checkpoint for each fold. `figures/` contains the comparison and confusion-matrix plots.
 
-\n

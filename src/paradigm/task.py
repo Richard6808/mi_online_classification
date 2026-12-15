@@ -61,4 +61,3 @@ class TaskParadigm:
         self.publisher.close()
         return events
 
-\n

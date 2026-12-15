@@ -60,4 +60,3 @@ class OnlineInferenceEngine:
             "inference_ms": elapsed_ms,
         }
 
-\n

@@ -65,4 +65,3 @@ class ExperimentLogger:
         report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         return {"predictions": predictions_path, "events": events_path, "report": report_path}
 
-\n

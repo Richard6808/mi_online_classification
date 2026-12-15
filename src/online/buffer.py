@@ -81,4 +81,3 @@ class ContinuousEEGBuffer:
             raise RuntimeError("buffer contains a gap in requested interval")
         return result
 
-\n

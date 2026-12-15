@@ -98,4 +98,3 @@ class LSLDataSource:
         if self.marker_inlet is not None:
             self.marker_inlet.close_stream()
 
-\n

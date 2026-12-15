@@ -43,4 +43,3 @@ class LSLMarkerPublisher:
     def close(self):
         self.outlet = None
 
-\n

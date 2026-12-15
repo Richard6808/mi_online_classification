@@ -93,4 +93,3 @@ def test_a01t_full_replay_matches_validated_epochs():
     assert np.array_equal(np.bincount(actual_y, minlength=4), np.full(4, 72))
     assert not status["incomplete_trials"]
     assert pipeline.get_status()["pending_epochs"] == 0
-\n

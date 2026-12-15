@@ -113,4 +113,3 @@ class MSFSFineTuner:
         inference_ms = (time.perf_counter() - started) * 1000.0 / max(len(inputs), 1)
         return calculate_metrics(y, predictions), inference_ms, predictions
 
-\n

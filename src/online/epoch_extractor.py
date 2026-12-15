@@ -54,4 +54,3 @@ class MIEpochExtractor:
         self.pending = remaining
         return output
 
-\n

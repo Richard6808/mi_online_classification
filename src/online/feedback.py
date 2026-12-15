@@ -14,4 +14,3 @@ class ConsoleFeedback:
             f"inference={float(prediction['inference_ms']):.2f} ms"
         )
 
-\n

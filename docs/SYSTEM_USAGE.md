@@ -42,4 +42,3 @@ The MSFS target-position search follows Xu and Yu, *Maximizing Single-Feature Se
 
 `configs/system.json` contains replay, paradigm, and transfer settings used by `scripts.run_system`. Command-line options override the relevant defaults. The existing `configs/eegnet.yaml` remains the source-training configuration.
 
-\n

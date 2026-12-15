@@ -66,4 +66,3 @@ class MSFSLoss(nn.Module):
         position_loss = torch.mean((features - targets) ** 2)
         return ce_loss + self.config.weight * position_loss, position_loss, True
 
-\n
