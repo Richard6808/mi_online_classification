@@ -15,7 +15,7 @@ CLASS_NAMES = ("Left Hand", "Right Hand", "Both Feet", "Tongue")
 class OnlineInferenceEngine:
     """Load an EEGNet checkpoint and classify complete MI epochs."""
 
-    def __init__(self, checkpoint_path, device="auto", model=None):
+    def __init__(self, checkpoint_path, device="auto", model=None, warmup_runs=3):
         self.checkpoint_path = Path(checkpoint_path)
         if device == "auto":
             device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -36,6 +36,20 @@ class OnlineInferenceEngine:
             self.checkpoint_metadata = {}
             self.checkpoint_config = {}
         self.model.to(self.device).eval()
+        if int(warmup_runs) != warmup_runs or warmup_runs < 0:
+            raise ValueError("warmup_runs must be a non-negative integer")
+        self.warmup_runs = int(warmup_runs)
+        self.timing_method = "perf_counter_cuda_synchronized" if self.device.type == "cuda" else "perf_counter_cpu"
+        self.warmup()
+
+    @torch.inference_mode()
+    def warmup(self):
+        """Run dummy forwards after loading without changing model state."""
+        dummy = torch.zeros((1, 22, 1000), dtype=torch.float32, device=self.device)
+        for _ in range(self.warmup_runs):
+            torch.softmax(self.model(dummy), dim=1)
+        if self.device.type == "cuda":
+            torch.cuda.synchronize(self.device)
 
     @torch.inference_mode()
     def predict(self, epoch):
@@ -48,8 +62,12 @@ class OnlineInferenceEngine:
             raise ValueError("epoch contains NaN or Inf")
 
         inputs = torch.as_tensor(data, dtype=torch.float32, device=self.device)
+        if self.device.type == "cuda":
+            torch.cuda.synchronize(self.device)
         started = time.perf_counter()
         probabilities = torch.softmax(self.model(inputs), dim=1)[0]
+        if self.device.type == "cuda":
+            torch.cuda.synchronize(self.device)
         elapsed_ms = (time.perf_counter() - started) * 1000.0
         predicted = int(probabilities.argmax().item())
         return {

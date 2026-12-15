@@ -14,7 +14,7 @@ from src.online.online_pipeline import OnlinePipeline
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(gdf_path, checkpoint_path, output_dir, chunk_size=250, device="auto", replay_speed=0.0, online_config=None):
+def run(gdf_path, checkpoint_path, output_dir, chunk_size=250, device="auto", replay_speed=0.0, online_config=None, warmup_runs=3):
     source = GDFReplaySource(gdf_path, chunk_size=chunk_size, replay_speed=replay_speed)
     subject_id = source.file_path.stem[:3]
     pipeline_options = dict(online_config or {})
@@ -34,12 +34,15 @@ def run(gdf_path, checkpoint_path, output_dir, chunk_size=250, device="auto", re
         subject_id=subject_id,
         **pipeline_options,
     )
-    inference = OnlineInferenceEngine(checkpoint_path, device=device)
+    inference = OnlineInferenceEngine(checkpoint_path, device=device, warmup_runs=warmup_runs)
     feedback = ConsoleFeedback()
     logger = ExperimentLogger(metadata={
         "checkpoint": str(checkpoint_path),
         "checkpoint_config": inference.checkpoint_config,
         "checkpoint_metadata": inference.checkpoint_metadata,
+        "warmup_runs": inference.warmup_runs,
+        "timing_method": inference.timing_method,
+        "inference_timing_scope": "model forward pass and softmax; excludes NumPy-to-Tensor conversion and host-to-device transfer",
         "subject_id": subject_id,
         "evaluation_scope": (
             "A01 diagnostic checkpoint was fit using 232 A01 trials and selected using 56 A01 validation trials. "
@@ -72,10 +75,11 @@ def main():
     parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--chunk-size", type=int, default=250)
     parser.add_argument("--device", default="auto")
+    parser.add_argument("--warmup-runs", type=int, default=3)
     parser.add_argument("--replay-speed", type=float, default=0.0, help="0 for maximum speed, 1 for real-time")
     args = parser.parse_args()
     output_dir = args.output_dir or ROOT / "results/online" / f"replay_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-    paths, status = run(args.gdf, args.checkpoint, output_dir, args.chunk_size, args.device, args.replay_speed)
+    paths, status = run(args.gdf, args.checkpoint, output_dir, args.chunk_size, args.device, args.replay_speed, warmup_runs=args.warmup_runs)
     print(f"\nSaved online report: {paths['report']}")
     print(f"Predictions: {paths['predictions']}")
     if status["incomplete_trials"]:
