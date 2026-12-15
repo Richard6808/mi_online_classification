@@ -47,4 +47,3 @@ def test_transfer_experiment_runs_one_loso_smoke_fold(tmp_path):
     exported = export_source_summary(output / "checkpoints", output / "source_summary.csv")
     assert len(exported) == 1
     assert exported[0]["target_subject"] == "A01"
-\n

@@ -51,4 +51,3 @@ def test_finetuner_runs_standard_and_msfs_steps():
     assert 0 <= metrics["accuracy"] <= 1
     assert latency >= 0
     assert predictions.shape == y.shape
-\n

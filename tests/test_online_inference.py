@@ -37,4 +37,3 @@ def test_logger_writes_trial_metrics_and_rejects_duplicate_trial(tmp_path):
     assert '"accuracy": 1.0' in paths["report"].read_text(encoding="utf-8")
     with pytest.raises(FileExistsError):
         logger.save(tmp_path / "run")
-\n

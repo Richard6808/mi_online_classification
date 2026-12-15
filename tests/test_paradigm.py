@@ -34,4 +34,3 @@ def test_paradigm_records_markers_without_waiting_and_refuses_overwrite(tmp_path
 def test_scheduler_rejects_unbalanced_trial_count():
     with pytest.raises(ValueError, match="multiple of four"):
         TaskScheduler(ParadigmConfig(trials=5))
-\n

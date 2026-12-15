@@ -2,7 +2,7 @@
 from pathlib import Path
 import numpy as np
 
-from gdf_replay import GDFReplaySource
+from src.online.gdf_replay import GDFReplaySource
 
 
 # 项目根目录
