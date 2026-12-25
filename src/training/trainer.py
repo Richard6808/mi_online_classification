@@ -89,6 +89,13 @@ def _run_epoch(model, loader, criterion, device, optimizer=None, grad_clip_norm=
     return metrics
 
 
+def evaluate_model(model: nn.Module, loader, device="auto") -> dict:
+    """Evaluate a finalized model without updating its parameters."""
+    resolved = resolve_device(device)
+    model = model.to(resolved)
+    return _run_epoch(model, loader, nn.CrossEntropyLoss(), resolved)
+
+
 def train_model(
     model: nn.Module,
     train_loader,

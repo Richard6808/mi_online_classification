@@ -35,6 +35,12 @@ class OnlineInferenceEngine:
         else:
             self.checkpoint_metadata = {}
             self.checkpoint_config = {}
+        self.n_channels = int(getattr(self.model, "n_channels", 22))
+        self.n_times = int(getattr(self.model, "n_times", 1000))
+        self.n_classes = int(getattr(self.model.classifier, "out_features", 4))
+        self.class_names = tuple(self.checkpoint_metadata.get("class_names", CLASS_NAMES))
+        if len(self.class_names) != self.n_classes:
+            raise ValueError("class_names metadata count does not match model output classes")
         self.model.to(self.device).eval()
         if int(warmup_runs) != warmup_runs or warmup_runs < 0:
             raise ValueError("warmup_runs must be a non-negative integer")
@@ -45,7 +51,7 @@ class OnlineInferenceEngine:
     @torch.inference_mode()
     def warmup(self):
         """Run dummy forwards after loading without changing model state."""
-        dummy = torch.zeros((1, 22, 1000), dtype=torch.float32, device=self.device)
+        dummy = torch.zeros((1, self.n_channels, self.n_times), dtype=torch.float32, device=self.device)
         for _ in range(self.warmup_runs):
             torch.softmax(self.model(dummy), dim=1)
         if self.device.type == "cuda":
@@ -54,10 +60,10 @@ class OnlineInferenceEngine:
     @torch.inference_mode()
     def predict(self, epoch):
         data = np.asarray(epoch.data if hasattr(epoch, "data") else epoch)
-        if data.shape == (22, 1000):
+        if data.shape == (self.n_channels, self.n_times):
             data = data[None, ...]
-        if data.shape != (1, 22, 1000):
-            raise ValueError(f"expected a complete epoch shaped (22,1000), got {data.shape}")
+        if data.shape != (1, self.n_channels, self.n_times):
+            raise ValueError(f"expected a complete epoch shaped ({self.n_channels},{self.n_times}), got {data.shape}")
         if not np.isfinite(data).all():
             raise ValueError("epoch contains NaN or Inf")
 
@@ -72,7 +78,7 @@ class OnlineInferenceEngine:
         predicted = int(probabilities.argmax().item())
         return {
             "predicted_label": predicted,
-            "predicted_class": CLASS_NAMES[predicted],
+            "predicted_class": self.class_names[predicted],
             "confidence": float(probabilities[predicted].item()),
             "probabilities": probabilities.cpu().numpy().astype(float).tolist(),
             "inference_ms": elapsed_ms,
