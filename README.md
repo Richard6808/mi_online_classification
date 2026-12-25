@@ -16,6 +16,12 @@ Artifacts are written below `models/subjects/A01/`, including best checkpoint, m
 
 `src.data.neuracle_api/neuracle_api.py` contains the Jellyfish API migrated from the lab's `MI_Robothand` project, retaining its Neuracle copyright notice. `src.data.neuracle_source.NeuracleSource.from_jellyfish()` creates the vendor server and connects it; the adapter consumes only `buffer.getUpdate()` samples, separates EEG/Trigger using API metadata or explicit configuration, maps device trigger codes to task codes, assigns monotonically increasing stream sample indices, and raises on timeout or ring overflow. `GetBufferData()` is deliberately not used because it returns the full ring buffer.
 
+## PyQt acquisition GUI
+
+Launch with `python -m scripts.run_acquisition_gui` in an environment with PyQt5 and pyqtgraph. The window connects to Jellyfish on a worker thread, displays up to four EEG traces, accepts subject/session and channel settings, and saves complete cue-locked left/right epochs under `data/subjects/<subject>/<session>/`. Enter a trained model root to display online prediction feedback. This GUI module is syntax-checked here; PyQt5 is not installed in the current `eegnet311` environment, so the native window has not been launched or visually verified.
+
+The GUI currently uses externally received Trigger 1/2 as left/right cues and treats each cue as a trial start for epoch extraction. It does not send TriggerBox pulses or display the legacy MI_Robothand cue task. Confirm the task software and TriggerBox timing when doing hardware integration.
+
 Example setup for the current lab task (left/right Trigger 1/2):
 
 ```python

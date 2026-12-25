@@ -27,6 +27,7 @@ class OnlinePipeline:
         update_seconds=0.1,
         max_buffer_seconds=120.0,
         subject_id=None,
+        implicit_trial_start=False,
     ):
         self.n_channels = n_channels
         self.sfreq = sfreq
@@ -53,6 +54,7 @@ class OnlinePipeline:
         self.next_window_end = self.window_size
 
         self.subject_id = subject_id
+        self.implicit_trial_start = bool(implicit_trial_start)
         self.eeg_buffer = ContinuousEEGBuffer(
             n_channels=n_channels,
             max_samples=int(round(sfreq * max_buffer_seconds)),
@@ -132,6 +134,12 @@ class OnlinePipeline:
                 mapped_by_sample.get(int(event["sample_index"]), event)
                 for event in normalized_events
             ]
+        if self.implicit_trial_start:
+            cues = [event for event in normalized_events
+                    if int(event["code"]) in (769, 770, 771, 772)]
+            starts = [{"sample_index": int(event["sample_index"]), "code": 768,
+                       "label": "Trial Start"} for event in cues]
+            normalized_events.extend(starts)
         self.trial_manager.process_events(normalized_events)
         for event in normalized_events:
             if int(event["code"]) in (769, 770, 771, 772):
