@@ -120,8 +120,20 @@ class OnlinePipeline:
         self.total_samples = chunk_end
 
         all_events = chunk.get("all_events", [])
-        self.trial_manager.process_events(all_events)
-        for event in all_events:
+        normalized_events = [
+            {**event, "code": int(event.get("mapped_code", event["code"]))}
+            for event in all_events
+        ]
+        if chunk.get("events"):
+            # Adapters may preserve raw device codes in all_events and provide
+            # explicitly mapped task codes in events.
+            mapped_by_sample = {int(event["sample_index"]): event for event in chunk["events"]}
+            normalized_events = [
+                mapped_by_sample.get(int(event["sample_index"]), event)
+                for event in normalized_events
+            ]
+        self.trial_manager.process_events(normalized_events)
+        for event in normalized_events:
             if int(event["code"]) in (769, 770, 771, 772):
                 trial = next(
                     (trial for trial in reversed(self.trial_manager.trials)
